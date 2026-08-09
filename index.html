@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>स्पेस शूटर - टच कंट्रोल्स</title>
+    <style>
+        body {
+            margin: 0;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            color: #fff;
+            font-family: sans-serif;
+            touch-action: none;
+        }
+        canvas {
+            border: 2px solid #fff;
+            background-color: #050510;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let player = {
+        x: canvas.width / 2 - 20,
+        y: canvas.height - 60,
+        width: 40,
+        height: 40,
+        speed: 6
+    };
+
+    let bullets = [];
+    let enemies = [];
+    let stars = [];
+    let score = 0;
+    let gameOver = false;
+    let isTouching = false;
+    let touchX = 0;
+
+    for (let i = 0; i < 100; i++) {
+        stars.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            speed: Math.random() * 1.5 + 0.5
+        });
+    }
+
+    document.addEventListener("keydown", function(e) {
+        if (e.key === "ArrowLeft" && player.x > 0) player.x -= player.speed * 2;
+        if (e.key === "ArrowRight" && player.x < canvas.width - player.width) player.x += player.speed * 2;
+        if (e.key === " ") {
+            fireBullet();
+        }
+    });
+
+    function fireBullet() {
+        bullets.push({
+            x: player.x + player.width / 2 - 2,
+            y: player.y,
+            width: 4,
+            height: 10,
+            speed: 7
+        });
+    }
+
+    canvas.addEventListener("touchstart", function(e) {
+        isTouching = true;
+        touchX = e.touches[0].clientX;
+        fireBullet();
+    });
+
+    canvas.addEventListener("touchmove", function(e) {
+        touchX = e.touches[0].clientX;
+    });
+
+    canvas.addEventListener("touchend", function(e) {
+        isTouching = false;
+    });
+
+    function update() {
+        if (gameOver) return;
+
+        if (isTouching) {
+            const canvasRect = canvas.getBoundingClientRect();
+            const relativeX = touchX - canvasRect.left;
+            player.x = relativeX - player.width / 2;
+            
+            // जहाज को स्क्रीन से बाहर जाने से रोकने के लिए
+            if (player.x < 0) player.x = 0;
+            if (player.x > canvas.width - player.width) player.x = canvas.width - player.width;
+        }
+
+        for (let star of stars) {
+            star.y += star.speed;
+            if (star.y > canvas.height) star.y = 0;
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            bullets[i].y -= bullets[i].speed;
+            if (bullets[i].y < 0) bullets.splice(i, 1);
+        }
+
+        if (Math.random() < 0.02) {
+            enemies.push({
+                x: Math.random() * (canvas.width - 40),
+                y: -40,
+                width: 40,
+                height: 40,
+                speed: 3
+            });
+        }
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            enemies[i].y += enemies[i].speed;
+            
+            if (
+                player.x < enemies[i].x + enemies[i].width &&
+                player.x + player.width > enemies[i].x &&
+                player.y < enemies[i].y + enemies[i].height &&
+                player.y + player.height > enemies[i].y
+            ) {
+                gameOver = true;
+            }
+
+            if (enemies[i].y > canvas.height) enemies.splice(i, 1);
+        }
+
+        for (let b = bullets.length - 1; b >= 0; b--) {
+            for (let e = enemies.length - 1; e >= 0; e--) {
+                if (
+                    bullets[b].x < enemies[e].x + enemies[e].width &&
+                    bullets[b].x + bullets[b].width > enemies[e].x &&
+                    bullets[b].y < enemies[e].y + enemies[e].height &&
+                    bullets[b].y + bullets[b].height > enemies[e].y
+                ) {
+                    bullets.splice(b, 1);
+                    enemies.splice(e, 1);
+                    score += 100;
+                    break;
+                }
+            }
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#fff";
+        for (let star of stars) {
+            ctx.fillRect(star.x, star.y, 1, 1);
+        }
+
+        ctx.fillStyle = "#00f";
+        ctx.fillRect(player.x, player.y, player.width, player.height);
+
+        ctx.fillStyle = "#ff0";
+        for (let bullet of bullets) {
+            ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+        }
+
+        ctx.fillStyle = "#f00";
+        for (let enemy of enemies) {
+            ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+        }
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "16px sans-serif";
+        ctx.fillText("Score: " + score, 10, 20);
+
+        if (gameOver) {
+            ctx.fillStyle = "#fff";
+            ctx.font = "30px sans-serif";
+            ctx.fillText("GAME OVER", canvas.width / 2 - 80, canvas.height / 2);
+        }
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+
+</body>
+</html>
